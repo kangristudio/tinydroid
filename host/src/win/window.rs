@@ -32,7 +32,7 @@ struct State {
     game: bool, how: u8, /* when the mouse has moved last and where, and whether one sees it */ mouse: (i32, i32), moved: Option<Instant>, gone: bool,
 }
 static mut S: State = State {
-    wnd: 0, tick: 0, dev: (0, 0), dots: 320, bar: 44, client: (0, 0), at: Rect { l: 0, t: 0, r: 0, b: 0 }, input: Vec::new(), asks: Vec::new(), down: false, hover: -1, press: -1, high: 0,
+    wnd: 0, tick: 0, dev: (0, 0), dots: 320, bar: 62, client: (0, 0), at: Rect { l: 0, t: 0, r: 0, b: 0 }, input: Vec::new(), asks: Vec::new(), down: false, hover: -1, press: -1, high: 0,
     whole: false, need: None, came: None, alone: None, parts: carry::Parts::NONE, again: Rect { l: 0, t: 0, r: 0, b: 0 }, when: 0, about: true,
     net: true, fps: 0, shown: false, old: 0, font: 0, leaving: false, modal: false, busy: false, turn: None, helper: 0, first: None, drawn: false, next: 0, place: Rect { l: 0, t: 0, r: 0, b: 0 },
     big: false, wish: false, up: false, back: Rect { l: 0, t: 0, r: 0, b: 0 }, later: None, zoom: 1., wide: false, askew: false, held: Vec::new(), half: false, caret: [0; 4], typing: false, mute: false, game: false, how: 0, mouse: (0, 0), moved: None, gone: false,
@@ -56,7 +56,7 @@ fn frame(w: i32, h: i32) -> (i32, i32) { let mut r = Rect { l: 0, t: 0, r: w, b:
 pub fn fit() -> (i32, i32, i32) {
     let mut a = Rect::default();
     unsafe { SystemParametersInfoW(0x30, 0, &mut a, 0); }
-    let bar = 44 * dpi() / 96;
+    let bar = 62 * dpi() / 96;
     let l = [(720, 1280, 320), (600, 1066, 266), (540, 960, 240), (480, 854, 213), (432, 768, 192)];
     l.into_iter().find(|s| { let (w, h) = frame(s.0, s.1 + bar); w <= a.r - a.l && h <= a.b - a.t }).unwrap_or((360, 640, 160))
 }
@@ -103,7 +103,7 @@ pub fn open(w: i32, h: i32, net: bool) {
         let t = s();
         t.dev = (w, h);
         t.net = net;
-        t.bar = 44 * dpi() / 96;
+        t.bar = 62 * dpi() / 96;
         t.tick = CreateWaitableTimerExW(0, 0, 2, 0x1f_0003);
         if t.tick == 0 { t.tick = CreateWaitableTimerExW(0, 0, 0, 0x1f_0003); }
         let (fw, fh) = frame(w, h + t.bar);
@@ -312,9 +312,9 @@ pub fn show(all: &IRect, part: &IRect, px: &[u8], stride: usize, more: bool) {
     if parts.all().contains(&IRect::new(0, 0, w, h)) { t.whole = true; }
     if t.shown && (t.whole || fits()) { carry::go(job(Some(parts)), t.when); }
 }
-const BUTTONS: usize = 6;
+const BUTTONS: usize = 7;
 /// Where they begin, in hundredths of the width
-const PARTS: [i32; BUTTONS + 1] = [0, 13, 26, 41, 63, 81, 100];
+const PARTS: [i32; BUTTONS + 1] = [0, 11, 22, 38, 47, 65, 83, 100];
 /// The rates to choose from (tinydroid.Prefs has the same ones)
 const RATES: [u32; 5] = [0, 30, 60, 90, 120];
 /// The middle of a button, in hundredths of the width (check.rs presses them)
@@ -323,16 +323,38 @@ fn button(x: i32, y: i32) -> i32 { let t = s(); if y < bar_top() || y >= t.clien
 unsafe fn draw_bar(dc: H) {
     let t = s();
     // smaller letters in a window that is not so wide
-    if t.font == 0 { t.font = CreateFontW(-(15 * t.bar / 44).min(t.client.0 / 40).max(9), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr()); }
+    if t.font == 0 { t.font = CreateFontW(-(15 * t.bar / 62).min(t.client.0 / 32).max(11), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr()); }
     let (dark, lit) = (CreateSolidBrush(DARK), CreateSolidBrush(LIT));
     let old = SelectObject(dc, t.font);
     SetBkMode(dc, 1);
+    // an icon over its words, so both can be big enough to read
     let rate = if t.fps == 0 { tr!("Dynamic FPS").to_string() } else { format!("{} FPS", t.fps) };
-    for (i, n) in [tr!("Back"), tr!("Home"), tr!("Open APK"), if t.net { tr!("Network on") } else { tr!("Network off") }, &rate, if t.big { tr!("Window") } else { tr!("Full screen") }].iter().enumerate() {
-        let mut r = Rect { l: t.client.0 * PARTS[i] / 100, t: bar_top(), r: t.client.0 * PARTS[i + 1] / 100, b: t.client.1 };
+    let net = (if t.net { tr!("Network on") } else { tr!("Network off") }).to_string();
+    let full = (if t.big { tr!("Window") } else { tr!("Full screen") }).to_string();
+    for (i, (icon, n)) in [("\u{2190}", tr!("Back")), ("\u{2302}", tr!("Home")), ("+", tr!("Open APK")), ("\u{25a3}", tr!("Shot")), ("", &net), ("\u{25be}", &rate), ("\u{26f6}", &full)].iter().enumerate() {
+        let r = Rect { l: t.client.0 * PARTS[i] / 100, t: bar_top(), r: t.client.0 * PARTS[i + 1] / 100, b: t.client.1 };
         FillRect(dc, &r, if t.hover == i as i32 { lit } else { dark });
-        SetTextColor(dc, if i == 3 && !t.net { DIM } else { LIGHT });
-        DrawTextW(dc, wide(n).as_ptr(), -1, &mut r, 0x8025);
+        SetTextColor(dc, if i == 4 && !t.net { DIM } else { LIGHT });
+        let mid = r.t + t.bar * 3 / 5;
+        if i == 4 {
+            // a dot that says whether the network is on, over the words
+            let d = (t.bar / 5).max(8);
+            let dot = CreateSolidBrush(if t.net { 0x4dc24d } else { DIM });
+            let pen = SelectObject(dc, dot);
+            Ellipse(dc, (r.l + r.r - d) / 2, r.t + (mid - r.t - d) / 2, (r.l + r.r + d) / 2, r.t + (mid - r.t + d) / 2);
+            SelectObject(dc, pen);
+            DeleteObject(dot);
+        } else {
+            // the icon bigger than its words
+            let big = CreateFontW(-(20 * t.bar / 62).max(14), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr());
+            SelectObject(dc, big);
+            let mut up = Rect { t: r.t, b: mid, ..r };
+            DrawTextW(dc, wide(icon).as_ptr(), -1, &mut up, 0x8025);
+            SelectObject(dc, t.font);
+            DeleteObject(big);
+        }
+        let mut down = Rect { t: mid, ..r };
+        DrawTextW(dc, wide(n).as_ptr(), -1, &mut down, 0x8025);
     }
     SelectObject(dc, old);
     DeleteObject(dark);
@@ -502,7 +524,7 @@ unsafe extern "system" fn message(w: H, m: u32, a: usize, b: isize) -> isize {
             let (d, p) = (std::mem::take(&mut t.down), std::mem::replace(&mut t.press, -1));
             ReleaseCapture();
             if d { let p = point(at.0, at.1); t.input.push(In::Touch(1, p.0, p.1)); }
-            if p >= 0 && p == i { match i { 0 => key(4), 1 => key(3), 2 => pick(None), 3 => t.asks.push(Ask::Net), 4 => choose(), _ => toggle() } }
+            if p >= 0 && p == i { match i { 0 => key(4), 1 => key(3), 2 => pick(None), 3 => t.asks.push(Ask::Shot), 4 => t.asks.push(Ask::Net), 5 => choose(), _ => toggle() } }
             return 0;
         }
         0x215 => { if t.down { t.down = false; t.input.push(In::Touch(3, 0., 0.)); } return 0; }
@@ -587,7 +609,7 @@ unsafe extern "system" fn message(w: H, m: u32, a: usize, b: isize) -> isize {
             if m == 0x232 && !t.big && IsZoomed(w) == 0 { t.zoom = (t.at.r - t.at.l) as f32 / t.dev.0 as f32; }
         }
         0x113 => { if t.modal { step(); } return 0; }
-        0x2e0 => { let r = &*(b as *const Rect); t.bar = 44 * (a & 0xffff) as i32 / 96; if t.font != 0 { DeleteObject(t.font); t.font = 0; } SetWindowPos(w, 0, r.l, r.t, r.r - r.l, r.b - r.t, 0x14); return 0; }
+        0x2e0 => { let r = &*(b as *const Rect); t.bar = 62 * (a & 0xffff) as i32 / 96; if t.font != 0 { DeleteObject(t.font); t.font = 0; } SetWindowPos(w, 0, r.l, r.t, r.r - r.l, r.b - r.t, 0x14); return 0; }
         _ => {}
     }
     DefWindowProcW(w, m, a, b)
