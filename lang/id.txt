@@ -1158,3 +1158,6 @@ Tangkapan layar tidak bisa disimpan di {0}.
 
 There is no picture of the screen yet. Try again in a moment.
 Belum ada gambar layar. Coba lagi sebentar lagi.
+
+Shot
+Potret
