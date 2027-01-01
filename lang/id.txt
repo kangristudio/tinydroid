@@ -1161,3 +1161,6 @@ Belum ada gambar layar. Coba lagi sebentar lagi.
 
 Shot
 Potret
+
+Drag an APK file onto this window to install it
+Seret berkas APK ke jendela ini untuk memasangnya
