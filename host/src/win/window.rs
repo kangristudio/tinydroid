@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 /// What the window wants from the program
 #[derive(Debug, Clone, PartialEq)]
-pub enum Ask { Install(String), Say(String), /* an address from the browser */ Link(String), Net, Fps(u32), /* hold it another way */ Turn, /* count pictures */ Meter, /* fill the monitor */ Full(bool), Game(&'static str), Close }
+pub enum Ask { Install(String), Say(String), /* an address from the browser */ Link(String), Net, Fps(u32), /* hold it another way */ Turn, /* count pictures */ Meter, /* fill the monitor */ Full(bool), Game(&'static str), /* a picture of the screen, saved as a file */ Shot, Close }
 enum In { Touch(i32, f32, f32), /* where the mouse is, how far to go, whether that is a notch of a wheel */ Wheel(f32, f32, f32, f32, bool), /* down or up, code, shift and the like */ Key(bool, i32, i32), Text(String), /* what an input method is working on */ Half(String) }
 struct State {
     wnd: H, tick: H, dev: (i32, i32), dots: i32, bar: i32, client: (i32, i32), at: Rect,
@@ -348,13 +348,13 @@ unsafe fn choose() {
     more(0x800, 0, "");
     for (i, x) in [tr!("Game mode: automatic"), tr!("Game mode: on"), tr!("Game mode: off")].iter().enumerate() { more(if t.how == i as u8 { 8 } else { 0 }, 20 + i, x); }
     more(0x800, 0, "");
-    for (id, x, key) in [(10, tr!("Rotate screen"), "Ctrl+R"), (11, tr!("Show FPS"), "F10"), (12, if t.big { tr!("Exit full screen") } else { tr!("Full screen") }, "F11")] { more(0, id, &format!("{x}\t{key}")); }
+    for (id, x, key) in [(10, tr!("Rotate screen"), "Ctrl+R"), (11, tr!("Show FPS"), "F10"), (12, if t.big { tr!("Exit full screen") } else { tr!("Full screen") }, "F11"), (13, tr!("Screenshot"), "Ctrl+Shift+S")] { more(0, id, &format!("{x}\t{key}")); }
     let mut p = Point { x: t.client.0 * PARTS[5] / 100, y: bar_top() - 8 };
     ClientToScreen(t.wnd, &mut p);
     // it answers when something was chosen; meanwhile the device goes on with a timer
     let i = TrackPopupMenu(m, 0x128, p.x, p.y, 0, t.wnd, 0);
     DestroyMenu(m);
-    match i { 1..=5 => t.asks.push(Ask::Fps(RATES[i as usize - 1])), 10 => t.asks.push(Ask::Turn), 11 => t.asks.push(Ask::Meter), 12 => toggle(), 20..=22 => t.asks.push(Ask::Game(["auto", "on", "off"][i as usize - 20])), _ => {} }
+    match i { 1..=5 => t.asks.push(Ask::Fps(RATES[i as usize - 1])), 10 => t.asks.push(Ask::Turn), 11 => t.asks.push(Ask::Meter), 12 => toggle(), 13 => t.asks.push(Ask::Shot), 20..=22 => t.asks.push(Ask::Game(["auto", "on", "off"][i as usize - 20])), _ => {} }
 }
 /// Which of the three was chosen for games: 0 as the app is, 1 always, 2 never
 pub fn chosen(n: u8) { s().how = n; }
@@ -528,6 +528,7 @@ unsafe extern "system" fn message(w: H, m: u32, a: usize, b: isize) -> isize {
             if a == 0x56 && ctrl && !alt { paste(); return 0; }
             // what is for the window and not for the device
             if a == 0x52 && ctrl && !alt { if !again { t.asks.push(Ask::Turn); } t.mute = true; return 0; }
+            if a == 0x53 && ctrl && !alt && GetKeyState(0x10) < 0 { if !again { t.asks.push(Ask::Shot); } t.mute = true; return 0; }
             if a == 0x7a || a == 13 && alt { if !again { toggle(); } return 0; }
             if a == 0x79 { if !again { t.asks.push(Ask::Meter); } return 0; }
             // (Ctrl+Shift+F9 is for the keys of a game and never a text: core/src/keymap.rs)
