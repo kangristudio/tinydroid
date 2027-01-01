@@ -157,6 +157,7 @@ The device turns when an app asks for it. Rotation and full screen are remembere
 | F11, Alt+Enter | full screen; the buttons appear when the mouse touches the lower edge |
 | Ctrl+R | turn the device |
 | F10 | show the frame rate |
+| Ctrl+Shift+S | save a screenshot (a PNG of the device screen, in the Pictures folder) |
 | Ctrl+V | paste text |
 | Ctrl+Shift+F9 | what the keys do in this game (see below) |
 | Esc, right mouse button | Back |
