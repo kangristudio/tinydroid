@@ -77,6 +77,12 @@ public class Home extends Activity {
         sheet.addView(gauge, gl);
         grid = new Grid(this);
         sheet.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+        // how an app gets in, said where there is room for it
+        TextView hint = text(13, 0xff5b6b8a, "sans-serif");
+        hint.setText(tr("Drag an APK file onto this window to install it"));
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(24), dp(10), dp(24), dp(18));
+        sheet.addView(hint);
         root.addView(sheet, lies ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         reload();
@@ -88,8 +94,8 @@ public class Home extends Activity {
 
     final Runnable tick = new Runnable() { public void run() {
         Date d = new Date();
-        // without the part of the day, which is plain to see
-        clock.setText(android.text.format.DateFormat.getTimeFormat(Home.this).format(d).replaceAll("[^\\p{Nd}:.]+", ""));
+        // the part of the day stays where the language has one: 11:33 at night is not plain to see
+        clock.setText(android.text.format.DateFormat.getTimeFormat(Home.this).format(d));
         Locale l = getResources().getConfiguration().getLocales().get(0);
         date.setText(new java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "EEEEdMMMMy"), l).format(d));
         h.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000 + 20);
@@ -175,7 +181,7 @@ public class Home extends Activity {
     class Cells extends View {
         final Paint p = new Paint(3), t = new Paint(1), s = new Paint(1);
         final Rect src = new Rect(); final RectF dst = new RectF();
-        final int H = dp(100); int down = -1;
+        final int H = dp(116); int down = -1;
         /** Where a finger came down */
         float fx, fy;
         /** Where the keys are. Only somebody who uses them sees the frame around it. */
@@ -223,8 +229,11 @@ public class Home extends Activity {
                     if (add) { c.drawRoundRect(cx - k, cy - q, cx + k, cy + q, q, q, p); c.drawRoundRect(cx - q, cy - k, cx + q, cy + k, q, q, p); }
                     else for (int j = -1; j <= 1; j++) c.drawCircle(cx + j * dp(10), cy, dp(3), p);
                 }
-                c.drawText(fit(n, w - dp(6)), cx, top + i56 + dp(17), t);
-                if (!m.isEmpty()) c.drawText(m, cx, top + i56 + dp(31), s);
+                // a long name takes two lines rather than losing its end
+                String[] lines = wrap(n, w - dp(6));
+                c.drawText(lines[0], cx, top + i56 + dp(17), t);
+                if (lines[1] != null) c.drawText(lines[1], cx, top + i56 + dp(31), t);
+                if (!m.isEmpty()) c.drawText(m, cx, top + i56 + dp(lines[1] != null ? 45 : 31), s);
             }
         }
         /** A folder in the colours of the clouds */
@@ -246,6 +255,13 @@ public class Home extends Activity {
             }
         }
         String fit(String n, float w) { if (t.measureText(n) <= w) return n; int k = t.breakText(n, true, w - t.measureText("…"), null); return n.substring(0, k).trim() + "…"; }
+        /** The name on one line where it fits, on two where it does not, cut only past that. */
+        String[] wrap(String n, float w) {
+            if (t.measureText(n) <= w) return new String[] { n, null };
+            int k = n.lastIndexOf(' ', t.breakText(n, true, w, null));
+            if (k <= 0) return new String[] { fit(n, w), null };
+            return new String[] { n.substring(0, k).trim(), fit(n.substring(k + 1).trim(), w) };
+        }
         @Override public boolean onTouchEvent(MotionEvent e) {
             int i = (int) (e.getY() / H) * 4 + Math.min(3, (int) ((back() ? getWidth() - 1 - e.getX() : e.getX()) * 4 / getWidth()));
             switch (e.getAction()) {
