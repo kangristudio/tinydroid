@@ -973,6 +973,8 @@ fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: 
     // it has more pixels than usual, and for so many seconds, less those when it did, the card has not kept up
     let (mut behind, mut heavy) = (0u32, false);
     let mut close: Option<std::time::Instant> = None;
+    // a screenshot was asked for and its picture is still on its way; give up after this moment
+    let mut shot_until: Option<std::time::Instant> = None;
     // what became of the app before this one
     let mut died = o.died.as_ref().map(|c| tr!("The app stopped while opening (code {0}).", c)).or_else(|| Some(match (o.rose?.0 == os::STUCK, o.open.is_some()) {
         (true, true) => tr!("The app got stuck and was opened again."), (true, false) => tr!("The app got stuck."),
@@ -1040,9 +1042,29 @@ fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: 
                     if card && w::most().map_or(false, |s| s.0 > o.cfg.w) { tinydroid_core::fw::sysui::toast(&mut m.vm, tr!("The next time you open this game, its picture will be as sharp as the monitor. F11 brings the window back."), 6000); }
                 }
                 Ask::Game(how) => m.game(how),
+                Ask::Shot => shot_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(3)),
                 Ask::Net => { let on = !o.cfg.net; let _ = std::fs::write(format!("{}\\network", std::env::var("TINYDROID_DATA").unwrap_or_default()), if on { "1" } else { "0" }); go(&guest, &mut m, &mut adb) }
                 // an app in front gets the time to save, as if somebody had pressed Home
                 Ask::Close => { if guest.is_empty() || close.is_some() { end(&mut m); } close = Some(std::time::Instant::now()); m.key(0, 3, 0); m.key(1, 3, 0); }
+            }
+        }
+        if let Some(until) = shot_until {
+            match m.shot() {
+                Some(png) => {
+                    shot_until = None;
+                    // Pictures in the home folder, named by the moment; never over an older one
+                    let home = std::env::var("USERPROFILE").unwrap_or_default();
+                    let dir = format!("{home}\\Pictures");
+                    let _ = std::fs::create_dir_all(&dir);
+                    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                    let mut path = format!("{dir}\\Tinydroid-{secs}.png");
+                    let mut n = 2;
+                    while std::path::Path::new(&path).exists() { path = format!("{dir}\\Tinydroid-{secs}-{n}.png"); n += 1; }
+                    let said = match std::fs::write(&path, &png) { Ok(()) => tr!("Screenshot saved: {0}", path), Err(_) => tr!("The screenshot could not be saved in {0}.", dir) };
+                    tinydroid_core::fw::sysui::toast(&mut m.vm, &said, 5000);
+                }
+                None if std::time::Instant::now() > until => { shot_until = None; tinydroid_core::fw::sysui::toast(&mut m.vm, tr!("There is no picture of the screen yet. Try again in a moment."), 5000); }
+                None => {}
             }
         }
         // the app does not answer any more, and its user does not want to wait for it
